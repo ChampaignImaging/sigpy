@@ -58,8 +58,8 @@ def convolve(data, filt, mode="full", strides=None, multi_channel=False):
                     multi_channel=multi_channel,
                 )
         else:
-            raise RuntimeError(
-                "cudnn must be installed to perform convolution on GPU."
+            output = _convolve_fft(
+                data, filt, mode=mode, strides=strides, multi_channel=multi_channel
             )
 
     return output
@@ -125,8 +125,13 @@ def convolve_data_adjoint(
                     multi_channel=multi_channel,
                 )
         else:
-            raise RuntimeError(
-                "cudnn must be installed to perform convolution on GPU."
+            data = _convolve_data_adjoint_fft(
+                output,
+                filt,
+                data_shape,
+                mode=mode,
+                strides=strides,
+                multi_channel=multi_channel,
             )
 
     return data
@@ -189,8 +194,13 @@ def convolve_filter_adjoint(
                     multi_channel=multi_channel,
                 )
         else:
-            raise RuntimeError(
-                "cudnn must be installed to perform convolution on GPU."
+            filt = _convolve_filter_adjoint_fft(
+                output,
+                data,
+                filt_shape,
+                mode=mode,
+                strides=strides,
+                multi_channel=multi_channel,
             )
 
     return filt
@@ -351,6 +361,156 @@ def _convolve_filter_adjoint(
                 )
 
     # Reshape.
+    filt = filt.reshape(filt_shape)
+    return filt
+
+
+def _fftconvolve(in1, in2, mode="full"):
+    """FFT-based ND convolution matching scipy.signal.convolve for full/valid modes.
+
+    GPU fallback used when CuPy >= 14 removed the ``cupy.cuda.cudnn`` bindings
+    (see sigpy issue #151). Operates on cupy arrays in place of
+    ``scipy.signal.convolve``.
+    """
+    xp = backend.get_array_module(in1)
+    s1, s2 = in1.shape, in2.shape
+    shape = tuple(s1d + s2d - 1 for s1d, s2d in zip(s1, s2))
+    axes = tuple(range(in1.ndim))
+    sp1 = xp.fft.fftn(in1, shape, axes=axes)
+    sp2 = xp.fft.fftn(in2, shape, axes=axes)
+    ret = xp.fft.ifftn(sp1 * sp2, axes=axes)
+
+    slices = []
+    for l1, l2 in zip(s1, s2):
+        if mode == "full":
+            slices.append(slice(0, l1 + l2 - 1))
+        elif mode == "valid":
+            if l1 >= l2:
+                slices.append(slice(l2 - 1, l1))
+            else:
+                slices.append(slice(l1 - 1, l2))
+        else:
+            raise ValueError("Invalid mode, got {}".format(mode))
+    ret = ret[tuple(slices)]
+
+    complex_out = in1.dtype.kind == "c" or in2.dtype.kind == "c"
+    if not complex_out:
+        ret = ret.real.astype(np.result_type(in1.dtype, in2.dtype))
+    return ret
+
+
+def _fftcorrelate(in1, in2, mode="full"):
+    """FFT-based ND correlation matching scipy.signal.correlate.
+
+    scipy.signal.correlate(a, v) == convolve(a, flip(conj(v))), i.e. it
+    conjugates the second argument (relevant for complex inputs).
+    """
+    flipper = (slice(None, None, -1),) * in2.ndim
+    return _fftconvolve(in1, np.conj(in2)[flipper], mode=mode)
+
+
+def _convolve_fft(data, filt, mode="full", strides=None, multi_channel=False):
+    """GPU convolution via FFT (fallback when cudnn is unavailable)."""
+    D, b, B, m, n, s, c_i, c_o, p = _get_convolve_params(
+        data.shape, filt.shape, mode, strides, multi_channel
+    )
+    xp = backend.get_array_module(data)
+
+    data = data.reshape((B, c_i) + m)
+    filt = filt.reshape((c_o, c_i) + n)
+    output = xp.zeros((B, c_o) + p, dtype=data.dtype)
+    slc = tuple(slice(None, None, s_d) for s_d in s)
+
+    for k in range(B):
+        for j in range(c_o):
+            for i in range(c_i):
+                output[k, j] += _fftconvolve(
+                    data[k, i], filt[j, i], mode=mode
+                )[slc]
+
+    if multi_channel:
+        output = output.reshape(b + (c_o,) + p)
+    else:
+        output = output.reshape(b + p)
+    return output
+
+
+def _convolve_data_adjoint_fft(
+    output, filt, data_shape, mode="full", strides=None, multi_channel=False
+):
+    """Adjoint GPU convolution w.r.t. data via FFT (fallback when cudnn absent)."""
+    D, b, B, m, n, s, c_i, c_o, p = _get_convolve_params(
+        data_shape, filt.shape, mode, strides, multi_channel
+    )
+    xp = backend.get_array_module(output)
+
+    output = output.reshape((B, c_o) + p)
+    filt = filt.reshape((c_o, c_i) + n)
+    data = xp.zeros((B, c_i) + m, dtype=output.dtype)
+    slc = tuple(slice(None, None, s_d) for s_d in s)
+    if mode == "full":
+        output_kj = xp.zeros(
+            [m_d + n_d - 1 for m_d, n_d in zip(m, n)], dtype=output.dtype
+        )
+        adjoint_mode = "valid"
+    elif mode == "valid":
+        output_kj = xp.zeros(
+            [max(m_d, n_d) - min(m_d, n_d) + 1 for m_d, n_d in zip(m, n)],
+            dtype=output.dtype,
+        )
+        if all(m_d >= n_d for m_d, n_d in zip(m, n)):
+            adjoint_mode = "full"
+        else:
+            adjoint_mode = "valid"
+
+    for k in range(B):
+        for j in range(c_o):
+            for i in range(c_i):
+                output_kj[slc] = output[k, j]
+                data[k, i] += _fftcorrelate(
+                    output_kj, filt[j, i], mode=adjoint_mode
+                )
+
+    data = data.reshape(data_shape)
+    return data
+
+
+def _convolve_filter_adjoint_fft(
+    output, data, filt_shape, mode="full", strides=None, multi_channel=False
+):
+    """Adjoint GPU convolution w.r.t. filter via FFT (fallback when cudnn absent)."""
+    D, b, B, m, n, s, c_i, c_o, p = _get_convolve_params(
+        data.shape, filt_shape, mode, strides, multi_channel
+    )
+    xp = backend.get_array_module(data)
+
+    data = data.reshape((B, c_i) + m)
+    output = output.reshape((B, c_o) + p)
+    slc = tuple(slice(None, None, s_d) for s_d in s)
+    if mode == "full":
+        output_kj = xp.zeros(
+            [m_d + n_d - 1 for m_d, n_d in zip(m, n)], dtype=output.dtype
+        )
+        adjoint_mode = "valid"
+    elif mode == "valid":
+        output_kj = xp.zeros(
+            [max(m_d, n_d) - min(m_d, n_d) + 1 for m_d, n_d in zip(m, n)],
+            dtype=output.dtype,
+        )
+        if all(m_d >= n_d for m_d, n_d in zip(m, n)):
+            adjoint_mode = "valid"
+        else:
+            adjoint_mode = "full"
+
+    filt = xp.zeros((c_o, c_i) + n, dtype=output.dtype)
+    for k in range(B):
+        for j in range(c_o):
+            for i in range(c_i):
+                output_kj[slc] = output[k, j]
+                filt[j, i] += _fftcorrelate(
+                    output_kj, data[k, i], mode=adjoint_mode
+                )
+
     filt = filt.reshape(filt_shape)
     return filt
 

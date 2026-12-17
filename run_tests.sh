@@ -3,5 +3,5 @@ rm -rf docs/generated/
 black .
 isort .
 ruff check .
-coverage run -m unittest
+pytest
 sphinx-build -W docs docs/_build/html

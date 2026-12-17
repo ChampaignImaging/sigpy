@@ -27,7 +27,7 @@ dynamic = [
 
 [project.optional-dependencies]
 test = [
-    "pytest < 5.0.0",
+    "pytest>=7",
     "pytest-cov[all]",
     "coverage"
 ]
@@ -51,6 +51,17 @@ line-length = 79
 
 [tool.isort]
 profile = "black"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = [
+    "--ignore=tests/learn",  # imports sigpy.learn, which does not exist (pre-existing broken/out of scope)
+]
+markers = [
+    "gpu: requires cupy (CUDA) available",
+    "pytorch: requires pytorch available",
+    "slow: long-running test",
+]
 
 [tool.setuptools.dynamic]
 version = {attr = "sigpy.version.__version__"}

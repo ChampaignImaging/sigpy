@@ -55,6 +55,12 @@ Thumbs.db
 # Editor backup files #
 #######################
 *~
+*.swp
+
+# Virtual environments #
+#########################
+.venv/
+venv/
 
 .pytest_cache
 *.tar.bz2
