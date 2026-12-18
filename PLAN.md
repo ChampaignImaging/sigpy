@@ -164,16 +164,76 @@ GPU path gating moved to `DEVICE_PARAMS`/`XP_PARAMS` with `pytest.mark.gpu` para
   to drop/relax the lint/sphinx stages). The lint tooling was installed into `.venv` for measurement
   (`black`/`isort`/`ruff`/`sphinx`/`sphinx_rtd_theme` via the `lint` extra) but no files were modified.
 
-## Later (out of scope for milestone 1)
+## Phase 4 — Port tests/mri to pytest-native
 
-- Port `tests/mri/**` (~9 files incl. rf/) the same way.
-- **`tests/learn/**` is currently dead code**: it imports `sigpy.learn`, which does not
-  exist in the package, so it fails at collection. Fix or delete `tests/learn/` and remove
-  the `--ignore=tests/learn` addopt when addressing it.
-- Install `pytest-cov`/`coverage` and add `pytest --cov=sigpy` to `run_tests.sh`.
-- Reconcile `.coveragerc` (omit `backend.py`, `*test*`) with pytest-cov.
-- Decide whether to keep `coverage run -m unittest` as a fallback or remove.
-- Consider CI: `.travis.yml` is legacy; python-publish workflow is release-only (no test job).
+**Scope:** 13 files / **46 test methods** (currently unittest-format, still discovered by pytest
+as TestCases). Confirmed baseline: `pytest tests/mri` → **44 passed, 21 subtests passed**.
+Only **2 of 13 files are GPU-gated** (`tests/mri/test_linop.py`, `tests/mri/rf/test_linop.py`,
+device loops); **3 use `subTest`** (test_app, test_linop, rf/test_linop). The rest are plain numpy.
+
+Apply the same methodology as Phase 1 (backup each to `/tmp/opencode/*.bak-<ts>` first, port,
+verify with `.venv/bin/python -m pytest tests/mri/test_<x>.py -q`):
+
+1. Remove `unittest` import + `unittest.main()` block; convert `class TestX(...)` methods to
+   module-level `def test_*`.
+2. Convert `self.<helper>()` methods → module-level helper functions taking args explicitly
+   (e.g. `test_dcf.py` `shepp_logan_setup`, `test_precond.py`/`test_app.py` helpers).
+3. `subTest` loops → `@pytest.mark.parametrize` (3 files).
+4. GPU-gated device loops (2 linop files) → `DEVICE_PARAMS` (`cpu` + `pytest.mark.gpu` gpu param)
+   + `pytest.importorskip("cupy")`, matching the core `test_linop.py` pattern.
+5. Preserve exact test parity (count methods before/after; grep for missing methods).
+
+**Port order (dependency-light → heavy / smallest first):**
+`rf/test_sim(1) → test_dcf(1) → rf/test_linop(1) → rf/test_b1sel(2) → rf/test_multiband(2) →
+rf/test_adiabatic(3) → rf/test_trajgrad(3) → test_samp(3) → rf/test_slr(5) → test_linop(6) →
+rf/test_ptx(6) → test_app(7) → test_precond(6)`.
+
+**Definition of done:** all 13 `tests/mri/**` files pytest-native; grep shows no
+`unittest`/`subTest`/`unittest.TestCase` in `tests/`; full suite green (expect the `44 passed`
+methods to expand as `subTest`/`device` loops become parametrized cases).
+
+**Status (2026-12-17): DONE.** All 13 `tests/mri/**` files ported (origins backed up to
+`/tmp/opencode/*.bak-2026121719*`). `subTest` solver/coil_batch loops → `@pytest.mark.parametrize`;
+`mri/test_linop.py` + `mri/test_app.py` static/instance helpers → module-level functions;
+MPI-gated tests (`test_sense_model_with_comm`, 4× `test_shepp_logan_SenseRecon_with_comm`)
+now use `pytest.importorskip("mpi4py")` and skip cleanly (mpi4py not installed) — these are the
+**5 skips** in the full run. Grep across `tests/` (excluding `tests/learn`) shows **no**
+`unittest`/`subTest`/`TestCase` remaining. Full suite: **399 passed, 5 skipped**.
+
+## Phase 5 — Resolve tests/learn (dead code)
+
+**Confirmed:** both `tests/learn/*.py` import `from sigpy.learn import ...`, but **`sigpy/learn`
+does not exist** in the package → these tests can never pass; currently hidden by
+`--ignore=tests/learn` in `pyproject.toml`.
+
+Decision needed (recommend option A; ask user before acting):
+- **A. Delete `tests/learn/`** (backup to `/tmp/opencode/` first), remove `--ignore=tests/learn`
+  from `pyproject.toml` [tool.pytest.ini_options]. Cleanest if `sigpy.learn` is never coming back.
+- **B. Keep excluded** if a `sigpy/learn` package is planned (then reinstate tests when it lands).
+
+**Decision (2026-12-17): Option B — keep `tests/learn/` excluded.** Leave the `--ignore=tests/learn`
+addopt in place; do not delete anything. Revisit only if/when a `sigpy/learn` package is added
+(then reinstate and port these two tests).
+
+## Phase 6 — Coverage
+
+1. **Install:** `uv pip install --python .venv/bin/python pytest-cov coverage` (declared in the
+   `test` extra; not currently installed).
+2. **Invocation:** change `run_tests.sh`'s `pytest` stage to add coverage reporting, e.g.
+   `pytest --cov=sigpy --cov-report=term-missing` (GPU/branch lines run on this box only when
+   cupy is present — acceptable for a local baseline; CPU-only hosts just show lower numbers).
+3. **Config:** keep `.coveragerc` (`[run] omit sigpy/backend.py, *test*`) honored by pytest-cov
+   (verify it's auto-picked up from repo root, or port into `[tool.coverage.run]` / addopts).
+4. **Gate (optional/recommend deferred):** record the baseline coverage % first; add
+   `--cov-fail-under=<baseline>` only after capturing a stable number, to avoid churn.
+5. Remove the superseded `coverage run -m unittest` fallback reference (AGENTS.md / any docs);
+   the unittest runner no longer applies to pytest-native core tests.
+
+## Open decision — CI
+
+- `.travis.yml` is legacy (flake8, `coverage run -m unittest`); the GitHub `python-publish`
+  workflow is release-only (no test job). Decide later whether to add a pytest/coverage CI job
+  (out of scope for this milestone unless requested).
 
 ## Risks / notes
 
