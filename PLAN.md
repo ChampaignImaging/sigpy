@@ -306,8 +306,8 @@ Measured baselines (statement coverage, `.coveragerc` omissions applied):
   the global sum. Skips unless `mpiexec -n > 1` and enough qualified GPUs.
   - Verified: single rank → skip; `mpiexec -n 2` → **1 passed per rank**, NCCL path (tensor resides
     on CUDA, `nccl_enabled=True`); both GPUs observed active in `nvtop`.
-  - `backend.py` still omitted from coverage; this test runs only under multi-rank mpiexec so it does
-    not move the single-rank coverage number (remaining 7.2/7.5 decision: add Device tests + un-omit).
+  - `backend.py` coverage now closed (see 7.5): un-omitted after adding core backend tests; this
+    NCCL test runs only under multi-rank mpiexec, so it does not move the single-rank coverage number.
 
 ### 7.3 `sigpy/plot.py` tests
 - `plot.py` is **0% (647 stmts, never imported by tests)**. Plotting module (`LinePlot`,
@@ -351,8 +351,14 @@ Source-order, from the GPU-host baseline report:
   cudnn branch only exercised on cudnn machines) and **nccl/multi-GPU** paths.
 
 ### 7.5 Backend issues (future note)
-- `.coveragerc` omits `sigpy/backend.py`; this hides `Device`, `get_array_module`,
-  `to_device`, and `Communicator` — core infra is **not measured** (see 7.2 for the fix decision).
+- **Resolved (2026-12-17):** `sigpy/backend.py` is **no longer omitted** from coverage. Added core
+  backend tests to `tests/test_backend.py` and removed it from `.coveragerc` `[run] omit`:
+  - `Device` (id, protocols, `xp`, context-manager current-device), `get_array_module` (numpy/cupy),
+    `get_device`, `to_device` (CPU→GPU→CPU round-trip + same-device identity), `copyto` (cpu→cpu,
+    cpu↔gpu, gpu→gpu) — parametrized over all available GPUs (gpu-marked, auto-skip on CPU-only).
+  - Result: `backend.py` **57%** (158 stmts / 68 missed; the missed lines are the multi-rank MPI/NCCL
+    `Communicator` branches only reachable under `mpiexec`). Full suite **447 passed / 1 skipped**;
+    total coverage **73.05%** (was 73.56% before backend.py was included), `--cov-fail-under=60` green.
 - `config.py`/`conv.py` GPU-probe + cudnn/nccl branches are environment-dependent; coverage differs
   by machine, so aggregate numbers are only comparable across identical backend sets.
 - Keep `tests/learn/` ignored (Phase 5) — it inflates "untested" if ever counted.
