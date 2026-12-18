@@ -105,6 +105,14 @@ test_app → test_fourier → test_block → test_alg → test_pytorch → test_
 **Definition of done:** all 13 core files are pytest-native; `pytest tests/` green;
 no `unittest`/`subTest`/`config.*_enabled` left in core files (grep check).
 
+**Status (2026-12-17): DONE.** All 13 core files ported (origins backed up to
+`/tmp/opencode/*.py.bak-2026121718*`). `subTest` loops → `@pytest.mark.parametrize`;
+GPU path gating moved to `DEVICE_PARAMS`/`XP_PARAMS` with `pytest.mark.gpu` params +
+`pytest.importorskip("cupy")` at test time (decoupled from import-time `config` gates);
+`test_pytorch` uses module-scope `pytest.importorskip("torch")`. Full suite in `.venv`
+(cupy 14.3, FFT conv fallback): **352 passed, 1 skipped (pytorch), 21 subtests passed**.
+`tests/mri/` and `tests/learn/` untouched (later milestone / dead code).
+
 ## Phase 2 — Robust GPU/pytorch baseline (this machine)
 
 1. Verify GPU markers actually run on the cupy-enabled box (this host) and are
