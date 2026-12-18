@@ -126,6 +126,21 @@ GPU path gating moved to `DEVICE_PARAMS`/`XP_PARAMS` with `pytest.mark.gpu` para
    The cudnn fast path remains when available. Conftest's `gpu` marker skip still keys off
    `cupy_enabled`, which now suffices for conv tests too.
 
+**Status (2026-12-17): DONE.**
+- Installed `torch==2.11.0+cu128` (with CUDA runtime deps) into `.venv` (Quadro RTX 8000,
+  CUDA 12.9). `config.pytorch_enabled` now True; `test_pytorch` runs fully:
+  **18 passed** (cpu+gpu device params) instead of skipping.
+- GPU markers verified to execute on this host: `pytest -m gpu` → **102 passed**,
+  268 deselected.
+- Full suite with torch present: **370 passed, 1 skipped→0, 21 subtests passed**.
+- CPU-only auto-skip verified via a simulation plugin (`/tmp/opencode/block_backends.py`
+  that hides cupy/torch from both `find_spec` and `__import__`): **258 passed, 15 skipped,
+  all 15 skips intended** (pytorch module skips wholly; gpu-marked interp/thresh/conv/linop
+  tests skip via conftest marker) — **no false failures** on a backend-less host.
+- The "pytest == `coverage run -m unittest`" comparison is **superseded**: core files are
+  now pytest-native by design (unittest cannot run them), and `tests/mri/` (still unittest;
+  44 tests) stays out of scope until its phase. Coverage itself remains deferred (not installed).
+
 ## Phase 3 — Checkpoint & cleanup
 
 - `bash run_tests.sh` end-to-end green (black, isort, ruff, pytest --cov, sphinx -W).
