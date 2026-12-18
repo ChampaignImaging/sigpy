@@ -239,6 +239,81 @@ addopt in place; do not delete anything. Revisit only if/when a `sigpy/learn` pa
   `rf/shim.py` 17% — no dedicated tests. `config.py` 55% (feature-probe branches).
 - **No `--cov-fail-under` gate added yet** (baseline just captured; add a stable threshold later).
 
+## Phase 7 — Coverage threshold & test-gap roadmap (future work)
+
+### 7.1 CPU-only coverage threshold
+Measured baselines (statement coverage, `.coveragerc` omissions applied):
+- GPU host (this box: cupy FFT-conv fallback + pytorch, no mpi4py): **67%** (399 passed / 5 skipped).
+- CPU-only (simulated with `/tmp/opencode/block_backends.py`): **65%** (287 passed / 20 skipped;
+  gpu/pytorch-marked tests + pytorch module skip via conftest marker / `importorskip`).
+
+**Threshold guidance (deferred until CI actually runs coverage):**
+- A single global gate should sit comfortably **below 65%** to be safe for both GPU and CPU-only
+  runs → recommend `--cov-fail-under=60` (margin ~5pts vs the lower 65% CPU-only number, absorbing
+  small per-commit variance). Raising it to 62–63 is only safe once a CPU-only CI job exists to
+  verify it stays above.
+- Prefer **per-CI-job gates** (GPU job ≥ 65, CPU-only job ≥ 60) over one global number, so a beefy
+  GPU box doesn't mask CPU-only regressions — but only when CI runs both.
+- Do **not** gate `plot.py`/new untested modules into the number yet; gate on the current aggregate.
+- Implement: add `--cov-fail-under=60` to `run_tests.sh`'s pytest invocation (or `[tool.coverage]
+  fail_under` in `pyproject.toml` under `[tool.coverage.report]`, which pytest-cov honors).
+
+### 7.2 mpi4py + `sp.Communicator`
+- `sp.Communicator` (class in `sigpy/backend.py`, line ~211) is currently **untested and omitted
+  from coverage** (`.coveragerc` drops `backend.py`). 5 MPI tests already exist and skip because
+  `mpi4py` is absent.
+- Plan to make them runnable:
+  1. Install an MPI runtime + `mpi4py` (e.g. `apt install openmpi`/`mpich` then
+     `uv pip install mpi4py`); require `mpi4py_enabled == True`.
+  2. Add an **`mpi`** marker + conftest skip in `tests/conftest.py` keyed on `config.mpi4py_enabled`,
+     matching the existing gpu/pytorch marker pattern. Mark the mpi tests (and any future ones)
+     with it (they currently use `pytest.importorskip("mpi4py")`, which also works — marker is
+     belt-and-suspenders for whole-run skipping).
+  3. Run MPI tests under multiple ranks: `mpiexec -n 2 .venv/bin/python -m pytest
+     "tests/mri/test_linop.py::test_sense_model_with_comm" tests/mri/test_app.py -k with_comm`.
+     Confirm they pass with ≥2 ranks and skip their guarantees (allreduce across rank chunks).
+  4. `sp.Communicator`/`backend.py` coverage decision: either keep `backend.py` in `.coveragerc`
+     `omit` (simplest — Device/array plumbing is hard to measure meaningfully) **or** add a focused
+     `tests/test_backend.py` (Device ids, `to_device`, `get_array_module`, pickling) and un-omit
+     `backend.py`. Recommend the focused test + un-omit only once those tests exist; otherwise the
+     omission is intentional.
+- Risk: MPI in a shared/CI environment is flaky (rank setup, `mpiexec` invocation, resource limits);
+  keep MPI tests out of the default `run_tests.sh` path or behind the `mpi` marker.
+
+### 7.3 `sigpy/plot.py` tests
+- `plot.py` is **0% (647 stmts, never imported by tests)**. Plotting module (`LinePlot`,
+  `ImagePlot`, `ScatterPlot`, download/`cfl`, figures).
+- Plan:
+  1. Add `matplotlib` to `.venv` (not in pyproject deps; legacy CI installed it).
+  2. Force headless backend via `matplotlib.use("Agg")` (in `tests/conftest.py` or a module import)
+     so tests never open a window.
+  3. New `tests/test_plot.py` (pytest-native): call each plot constructor and `plot()` on small
+     fake numpy arrays; assert it returns a Figure / no exception, and (where cheap) that the right
+     figure/axes data is produced. Mark `slow` if any call is heavy.
+  4. Keep assertions behavior-focused (figure generated, correct series) rather than pixel tests.
+
+### 7.4 Additional low / no coverage items (future work backlog)
+Source-order, from the GPU-host baseline report:
+- `mri/rf/io.py` **8%** — RF sequence file read/write (no dedicated test).
+- `mri/rf/optcont.py` **7%** — optimal-control RF design (no dedicated test).
+- `mri/rf/shim.py` **17%** — B0 shimming (no dedicated test).
+- `mri/rf/sim.py` **41%** — Bloch simulation (only reached via other rf tests).
+- `mri/rf/trajgrad.py` **41%** — min-time gradient (partially via test_trajgrad).
+- `mri/util.py` **48%** — tseg_off_res helpers.
+- `mri/rf/b1sel.py` **52%** — some b1sel functions untested.
+- `config.py` **55%** — feature-probe `if config.*_enabled:` branches (cudnn True, nccl, fail
+  paths) not all reachable on one host.
+- `mri/linop.py` **73%**, `alg.py` **80%**, `app.py` **77%** — uncovered branches/edge paths.
+- Backend-dependent: the **cuDNN convolution** path in `conv.py` (this box runs FFT fallback;
+  cudnn branch only exercised on cudnn machines) and **nccl/multi-GPU** paths.
+
+### 7.5 Backend issues (future note)
+- `.coveragerc` omits `sigpy/backend.py`; this hides `Device`, `get_array_module`,
+  `to_device`, and `Communicator` — core infra is **not measured** (see 7.2 for the fix decision).
+- `config.py`/`conv.py` GPU-probe + cudnn/nccl branches are environment-dependent; coverage differs
+  by machine, so aggregate numbers are only comparable across identical backend sets.
+- Keep `tests/learn/` ignored (Phase 5) — it inflates "untested" if ever counted.
+
 ## Open decision — CI
 
 - `.travis.yml` is legacy (flake8, `coverage run -m unittest`); the GitHub `python-publish`
