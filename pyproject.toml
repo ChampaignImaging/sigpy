@@ -57,6 +57,11 @@ testpaths = ["tests"]
 addopts = [
     "--ignore=tests/learn",  # imports sigpy.learn, which does not exist (pre-existing broken/out of scope)
 ]
+# matplotlib 'Agg' backend cannot actually show figures; plot constructors call
+# plt.show() which emits a benign warning. Suppress it so the suite stays clean.
+filterwarnings = [
+    "ignore:FigureCanvasAgg is non-interactive:UserWarning",
+]
 markers = [
     "gpu: requires cupy (CUDA) available",
     "pytorch: requires pytorch available",

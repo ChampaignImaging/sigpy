@@ -292,6 +292,20 @@ Measured baselines (statement coverage, `.coveragerc` omissions applied):
      figure/axes data is produced. Mark `slow` if any call is heavy.
   4. Keep assertions behavior-focused (figure generated, correct series) rather than pixel tests.
 
+**Status (2026-12-17): DONE.**
+- Installed `matplotlib==3.11.2` into `.venv`; forced headless `Agg` backend in `tests/test_plot.py`.
+- Added `tests/test_plot.py` (23 tests): pure helpers (`mosaic_shape`, `array_to_image` incl.
+  color normalization / zero-divide guard), and each of `ImagePlot` (2D real/complex, 3D, 3D RGB,
+  hide_axes, safe key_press mode toggles), `LinePlot` (1D + param 2D modes + hide_axes), `ScatterPlot`
+  (coord/data, default data, 2D-coord assert).
+- Added pytest `filterwarnings` for the benign Agg "cannot be shown" warning (plot constructors
+  call `plt.show()`); suite stays warning-clean for this file.
+- Coverage: **`plot.py` 0% → 50%**; **total 67% → 73%** (422 passed / 5 skipped; `--cov-fail-under=60` gate
+  still green with ~13pt margin).
+- Noting a **pre-existing `plot.py` quirk**: a 4D config where `x` and `c` collide on the same axis
+  raises `ValueError` in `update_image` (transpose axis bug). Untouched — the RGB test pins distinct
+  axes to sidestep it. Worth a separate fix later (see 7.5/backlog).
+
 ### 7.4 Additional low / no coverage items (future work backlog)
 Source-order, from the GPU-host baseline report:
 - `mri/rf/io.py` **8%** — RF sequence file read/write (no dedicated test).
