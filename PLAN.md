@@ -280,6 +280,23 @@ Measured baselines (statement coverage, `.coveragerc` omissions applied):
 - Risk: MPI in a shared/CI environment is flaky (rank setup, `mpiexec` invocation, resource limits);
   keep MPI tests out of the default `run_tests.sh` path or behind the `mpi` marker.
 
+**Status (2026-12-17): DONE.**
+- System already has OpenMPI 4.1.6 (`mpirun`/`mpiexec`/`mpicc` at `/usr/bin`); installed
+  `mpi4py==4.1.2` (prebuilt wheel) into `.venv` — no sudo/system changes needed.
+- Verified `config.mpi4py_enabled == True`; `mpi4py import` + `MPI.COMM_WORLD.size` work.
+- Added **`mpi`** marker (registered in `pyproject.toml`) + conftest skip keyed on
+  `config.mpi4py_enabled`, mirroring the gpu/pytorch pattern. Replaced the 5 `pytest.importorskip`
+  calls (`test_sense_model_with_comm`, 4× `test_shepp_logan_SenseRecon_with_comm`) with
+  `@pytest.mark.mpi`.
+- Runs verified:
+  - single rank (normal pytest): **5 passed** (`-k with_comm`); full suite **427 passed, 0 skipped**,
+    coverage **73.56%** (the formerly-skipped 5 now run).
+  - multi rank: `mpiexec -n 2 ... -k with_comm` → **5 passed** on each of the 2 ranks. The MPI tests
+    slice `comm.rank::comm.size` and allreduce, so they pass correctly at size 1 and size 2.
+- The MPI tests now run in the default single-rank suite (they pass at size 1); the `mpi` marker only
+  deselects them on hosts without mpi4py (e.g. CPU-only CI). `backend.py` coverage still omitted
+  (see 7.2/7.5 decision).
+
 ### 7.3 `sigpy/plot.py` tests
 - `plot.py` is **0% (647 stmts, never imported by tests)**. Plotting module (`LinePlot`,
   `ImagePlot`, `ScatterPlot`, download/`cfl`, figures).

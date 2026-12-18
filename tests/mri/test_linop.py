@@ -121,9 +121,8 @@ def test_noncart_sense_model_batch(coil_batch_size):
     )
 
 
+@pytest.mark.mpi
 def test_sense_model_with_comm():
-    pytest.importorskip("mpi4py")
-
     img_shape = [16, 16]
     mps_shape = [8, 16, 16]
     comm = sp.Communicator()

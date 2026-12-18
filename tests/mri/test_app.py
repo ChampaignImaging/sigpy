@@ -47,10 +47,9 @@ def test_shepp_logan_SenseRecon(solver, coil_batch_size):
     npt.assert_allclose(img, img_rec, atol=1e-2, rtol=1e-2)
 
 
+@pytest.mark.mpi
 @pytest.mark.parametrize("solver", SENSE_SOLVERS)
 def test_shepp_logan_SenseRecon_with_comm(solver):
-    pytest.importorskip("mpi4py")
-
     img, mps, ksp = shepp_logan_setup()
     lamda = 0
     comm = sp.Communicator()

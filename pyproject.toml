@@ -65,6 +65,7 @@ filterwarnings = [
 markers = [
     "gpu: requires cupy (CUDA) available",
     "pytorch: requires pytorch available",
+    "mpi: requires mpi4py + a multi-rank mpiexec environment",
     "slow: long-running test",
 ]
 

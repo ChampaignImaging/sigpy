@@ -2,10 +2,10 @@
 
 SigPy's optional backends (cupy, pytorch, mpi4py) are probed at import time in
 ``sigpy.config``. Tests for these should be marked ``@pytest.mark.gpu`` /
-``@pytest.mark.pytorch`` instead of hiding ``if config.*_enabled:`` branches
-inside individual tests. This conftest turns those markers into real skips,
-so the same suite runs green on CPU-only hosts and exercises the GPU paths on
-machines where cupy/pytorch are installed.
+``@pytest.mark.pytorch`` / ``@pytest.mark.mpi`` instead of hiding
+``if config.*_enabled:`` branches inside individual tests. This conftest turns
+those markers into real skips, so the same suite runs green on hosts missing any
+optional backend and exercises those paths where the backend is installed.
 """
 import pytest
 
@@ -13,7 +13,7 @@ from sigpy import config
 
 
 def pytest_collection_modifyitems(items):
-    """Skip gpu/pytorch-marked tests when their optional backend is missing."""
+    """Skip gpu/pytorch/mpi-marked tests when their optional backend is missing."""
     if not config.cupy_enabled:
         skip_gpu = pytest.mark.skip(reason="cupy not available")
         for item in items:
@@ -25,3 +25,9 @@ def pytest_collection_modifyitems(items):
         for item in items:
             if "pytorch" in item.keywords:
                 item.add_marker(skip_pt)
+
+    if not config.mpi4py_enabled:
+        skip_mpi = pytest.mark.skip(reason="mpi4py not available")
+        for item in items:
+            if "mpi" in item.keywords:
+                item.add_marker(skip_mpi)
