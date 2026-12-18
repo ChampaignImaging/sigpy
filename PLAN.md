@@ -337,7 +337,11 @@ Measured baselines (statement coverage, `.coveragerc` omissions applied):
 
 ### 7.4 Additional low / no coverage items (future work backlog)
 Source-order, from the GPU-host baseline report:
-- `mri/rf/io.py` **8%** — RF sequence file read/write (no dedicated test).
+- `mri/rf/io.py` **8% → 97%** — RF sequence file read/write. **DONE (2026-12-17):** added
+  `tests/mri/rf/test_io.py` (9 tests: `siemens_rf` header/normalization/comment/>4096 assert,
+  `signa` real + explicit-scale + complex `.r`/`.i` round-trips, `ge_rf_params`/`philips_rf_params`
+  print-via-capsys). Total coverage 73.05% → 74.58%; 456 passed / 1 skipped. 3 remaining missed
+  lines are minor branch edges.
 - `mri/rf/optcont.py` **7%** — optimal-control RF design (no dedicated test).
 - `mri/rf/shim.py` **17%** — B0 shimming (no dedicated test).
 - `mri/rf/sim.py` **41%** — Bloch simulation (only reached via other rf tests).
