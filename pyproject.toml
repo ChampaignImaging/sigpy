@@ -62,6 +62,12 @@ addopts = [
 filterwarnings = [
     "ignore:FigureCanvasAgg is non-interactive:UserWarning",
 ]
+# Thresholds for the multi-GPU (NCCL) backend test. A GPU is "qualified" only if
+# its VRAM is strictly above min_vram_gb GiB AND its compute capability is at
+# least (min_cc_major, min_cc_minor). Defaults: >8 GiB and CC >= (3, 0).
+min_vram_gb = 8
+min_cc_major = 3
+min_cc_minor = 0
 markers = [
     "gpu: requires cupy (CUDA) available",
     "pytorch: requires pytorch available",

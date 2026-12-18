@@ -296,6 +296,18 @@ Measured baselines (statement coverage, `.coveragerc` omissions applied):
 - The MPI tests now run in the default single-rank suite (they pass at size 1); the `mpi` marker only
   deselects them on hosts without mpi4py (e.g. CPU-only CI). `backend.py` coverage still omitted
   (see 7.2/7.5 decision).
+- **Follow-up (2026-12-17): genuine multi-GPU NCCL test added** in `tests/test_backend.py`
+  (`test_communicator_nccl_allreduce_multigpu`, marked `gpu` + `mpi`). It enumerates the GPUs and
+  uses **up to all that qualify**: VRAM strictly > `min_vram_gb` GiB **and** compute capability >=
+  `(min_cc_major, min_cc_minor)`. These three thresholds are configurable **pytest ini options**
+  (`[tool.pytest.ini_options]` in `pyproject.toml`, registered via `pytest_addoption` in
+  `tests/conftest.py`), defaults **8 GiB / CC (3,0)**. Each MPI rank pins itself to a distinct
+  qualifying GPU and distributes data; after `Communicator.allreduce` every rank must converge on
+  the global sum. Skips unless `mpiexec -n > 1` and enough qualified GPUs.
+  - Verified: single rank → skip; `mpiexec -n 2` → **1 passed per rank**, NCCL path (tensor resides
+    on CUDA, `nccl_enabled=True`); both GPUs observed active in `nvtop`.
+  - `backend.py` still omitted from coverage; this test runs only under multi-rank mpiexec so it does
+    not move the single-rank coverage number (remaining 7.2/7.5 decision: add Device tests + un-omit).
 
 ### 7.3 `sigpy/plot.py` tests
 - `plot.py` is **0% (647 stmts, never imported by tests)**. Plotting module (`LinePlot`,

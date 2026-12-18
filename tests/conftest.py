@@ -12,6 +12,25 @@ import pytest
 from sigpy import config
 
 
+def pytest_addoption(parser):
+    """Register configurable thresholds for the multi-GPU (NCCL) test."""
+    parser.addini(
+        "min_vram_gb",
+        "Minimum GPU VRAM (GiB, exclusive) for multi-GPU tests to use a GPU",
+        default="8",
+    )
+    parser.addini(
+        "min_cc_major",
+        "Minimum GPU compute capability (major) for multi-GPU tests",
+        default="3",
+    )
+    parser.addini(
+        "min_cc_minor",
+        "Minimum GPU compute capability (minor) for multi-GPU tests",
+        default="0",
+    )
+
+
 def pytest_collection_modifyitems(items):
     """Skip gpu/pytorch/mpi-marked tests when their optional backend is missing."""
     if not config.cupy_enabled:
