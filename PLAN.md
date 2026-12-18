@@ -143,10 +143,26 @@ GPU path gating moved to `DEVICE_PARAMS`/`XP_PARAMS` with `pytest.mark.gpu` para
 
 ## Phase 3 — Checkpoint & cleanup
 
-- `bash run_tests.sh` end-to-end green (black, isort, ruff, pytest --cov, sphinx -W).
 - Remove `pytest < 5.0.0` leftover references if any remain.
 - Grep guard: no `unittest` or `subTest` in `tests/` core.
 - Ask user before committing (do not self-commit).
+
+**Status (2026-12-17): pytest GREEN; lint + sphinx `-W` stages DEFFERED (pre-existing debt).**
+- `pytest` stage already green: **370 passed, 21 subtests passed** (includes cupy GPU paths
+  and pytorch tests via the FFT-conv fallback).
+- `black` (26.12.0): **45 files would be reformatted**; `isort`: several files; `ruff` (0.17.8):
+  **297 errors** (205 auto-fixable). These are pre-existing — the committed repo was never kept
+  clean under the modern toolchain (legacy `.travis.yml` CI used `flake8`, not black/isort/ruff).
+  The 13 ported test files + conftest introduce **zero new ruff findings** (the only 3, in
+  `test_prox.py` `FURB136`, are preserved verbatim from the original tests for parity).
+- `sphinx-build -W`: **120 warnings-as-errors**, all pre-existing `autosummary.import_cycle`
+  / "summary should not include current module" diagnostics from `docs/` under Sphinx 9.1.1 —
+  unrelated to the port (they reference `sigpy.prox`/`plot`/`mri.rf.*`, none of the changed files).
+- **Decision:** per user, the repo-wide formatting/lint/doc debt is out of scope for this effort
+  and deferred as a separate follow-up. `run_tests.sh` end-to-end stays not-green on those stages
+  until that debt is addressed (either a dedicated repo-wide reformat+lintfix commit or a decision
+  to drop/relax the lint/sphinx stages). The lint tooling was installed into `.venv` for measurement
+  (`black`/`isort`/`ruff`/`sphinx`/`sphinx_rtd_theme` via the `lint` extra) but no files were modified.
 
 ## Later (out of scope for milestone 1)
 
