@@ -229,6 +229,16 @@ addopt in place; do not delete anything. Revisit only if/when a `sigpy/learn` pa
 5. Remove the superseded `coverage run -m unittest` fallback reference (AGENTS.md / any docs);
    the unittest runner no longer applies to pytest-native core tests.
 
+**Status (2026-12-17): DONE.**
+- Installed `pytest-cov==7.1.0` + `coverage==7.18.0` into `.venv` (declared in the `test` extra).
+- `run_tests.sh` pytest stage now runs `pytest --cov=sigpy --cov-report=term-missing`.
+- Baseline on this host (GPU via cupy FFT-conv fallback, pytorch, mpi4py absent): **67% coverage**
+  (5011 stmts / 1664 missed); suite still **399 passed, 5 skipped**.
+- `.coveragerc` omissions honored by pytest-cov (report omits `sigpy/backend.py` and `*test*`).
+- Notable low files: `plot.py` 0% (never imported by tests), `mri/rf/io.py` 8%, `rf/optcont.py` 7%,
+  `rf/shim.py` 17% — no dedicated tests. `config.py` 55% (feature-probe branches).
+- **No `--cov-fail-under` gate added yet** (baseline just captured; add a stable threshold later).
+
 ## Open decision — CI
 
 - `.travis.yml` is legacy (flake8, `coverage run -m unittest`); the GitHub `python-publish`
