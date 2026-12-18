@@ -15,6 +15,23 @@ bash run_tests.sh   # black . && isort . && ruff check . && coverage run -m unit
 - Formatting: **black with `line-length = 79`**, **isort `profile = "black"`** (pyproject.toml). `ruff check .` has no autofix; apply fixes manually.
 - Docs: Sphinx (`.rst`, autodoc/autosummary) under `docs/`. `run_tests.sh` builds with `sphinx-build -W`, so **warnings are errors** — regenerate cleaned docs with `rm -rf docs/generated/` if you see stale generated content.
 
+## Style preference: Google Python Style Guide
+
+The user prefers the **Google Python Style Guide** (https://google.github.io/styleguide/pyguide.html)
+as the target style. Current enforcement (black 79 / isort black / ruff defaults, see `[tool.black]`,
+`[tool.isort]`) is largely compatible with it, but full Google compliance is **not yet enforced** and
+is treated as **future work, not a retrofit** — do not enable strict ruff rules (`D`/`UP`/`ANN`, or
+`convention = "google"` pydocstyle) without approval, as that would break the currently green
+`run_tests.sh` on this legacy, untyped codebase. Details/gaps are tracked in `PLAN.md` (Phase 8).
+
+When writing new code, follow Google-style conventions that don't conflict with the current pipeline:
+- Docstrings in Google format (`Args:`, `Returns:`, `Attributes:` — already the codebase convention).
+- Separate structured sections with 4-space indent; no blank line between a field and its type/
+  description; 80-char (79) lines.
+- **Known gaps to close only as an approved future phase**: type annotations (currently 0/358 defs)
+  and wildcard `from x import *` re-exports in `__init__.py` (add explicit `__all__` where missing).
+
+
 ## CPU/GPU testing quirk
 
 Feature flags are probed at import in `sigpy/config.py` (`cupy_enabled`, `mpi4py_enabled`, `pytorch_enabled`, etc.). Many tests iterate over devices based on `config.cupy_enabled`, so **GPU test paths only run when cupy is installed** — a CPU-only environment passes the same suite while silently skipping GPU branches. `backend.Device` abstracts numpy (id `-1`) and cupy (id `>= 0`).

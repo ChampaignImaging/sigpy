@@ -363,6 +363,57 @@ Source-order, from the GPU-host baseline report:
   by machine, so aggregate numbers are only comparable across identical backend sets.
 - Keep `tests/learn/` ignored (Phase 5) — it inflates "untested" if ever counted.
 
+## Phase 8 — Google Python Style Guide alignment (future work)
+
+Reference: https://google.github.io/styleguide/pyguide.html
+
+**Current baseline (2026-12-17) and gaps vs. Google style:**
+
+Currently enforced by `run_tests.sh`: `black` (line-length 79), `isort` (black profile),
+`ruff check .`. There is **no `[tool.ruff]` section**, so ruff runs on its **default** rules
+(pycodestyle `E` subset + pyflakes `F`). Analysis of where the repo stands against the Google guide:
+
+| Google guide requirement             | Repo status                                       | Conflict? |
+|--------------------------------------|---------------------------------------------------|-----------|
+| 80-char line limit                   | black `line-length = 79`                          | no        |
+| 4-space indent / PEP 8 spacing       | black-enforced                                    | no        |
+| Naming (`CamelCase` classes, snake_...)| `Linop`, `Device`, `PowerMethod`, `to_device`   | no        |
+| Docstring sections                   | already Google-style (`Args:`, `Attributes:`)     | no        |
+| Grouped, alphabetical absolute imports| isort black profile                              | no        |
+| Type annotations (PEP 484)           | **0/358 defs annotated**                          | **yes**   |
+| No `from x import *`                 | **wildcard re-export in every `__init__.py`**     | **yes**   |
+
+**Two genuine gaps to close (if full Google compliance is wanted):**
+
+1. **Type annotations are entirely absent** (0/358 function defs annotated). Google strongly
+   promotes (and for public APIs mostly requires) annotations. Not currently enforced by the tools
+   (ruff defaults don't include `ANN`/`UP`), so `ruff check .` is green despite this.
+   - **Actions (later):** enable ruff `ANN` rules gradually, or run `pyupgrade`/add `typing`
+     progressively. Large effort on legacy, untyped code (Python >= 3.5 origins). Prefer gating
+     new code only, or a per-module rollout.
+2. **Wildcard imports** in package `__init__.py` files (`from sigpy.backend import *  # noqa`).
+   Google forbids `import *` except the narrow `__init__.py` re-export exception. SigPy's pattern
+   is the exception category but does not always define `__all__`.
+   - **Actions (later):** define explicit `__all__` in each `__init__.py` (already done in `plot.py`),
+     keep the `# noqa` re-export pattern, or switch to explicit import lists.
+
+**To actually enforce Google style** you would add a `[tool.ruff]` config, e.g.:
+```toml
+[tool.ruff]
+select = ["E", "F", "D", "UP"]        # D = pydocstyle
+[tool.ruff.pydocstyle]
+convention = "google"
+```
+Turning on `D` (pydocstyle google convention) + `UP` (pyupgrade) would surface a **large number of
+new failures** on this legacy, untyped codebase (docstring completeness, `typing` imports, modern
+syntax). So full strict Google style conflicts with the code *as written*, even though the currently
+configured pipeline (black + ruff defaults) is Google-compatible. Treat Google alignment as an opt-in
+future phase, not a retrofit on the existing green pipeline.
+
+**Decision:** record as future work; do not enable `D`/`UP`/`ANN` now (would break `run_tests.sh`
+green). If pursued, prefer: define `__all__` everywhere + annotate new public functions, then
+incrementally enable stricter ruff rules with a documented ignore list.
+
 ## Open decision — CI
 
 - `.travis.yml` is legacy (flake8, `coverage run -m unittest`); the GitHub `python-publish`
