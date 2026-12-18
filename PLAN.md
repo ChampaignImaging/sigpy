@@ -464,6 +464,30 @@ Switched the primary project driver from setuptools/pip to **PDM with uv resolut
 - Interpreter pinning gotcha: `.pdm-python` must point at the repo `.venv` (a stray cross-project
   path silently swaps the interpreter `pdm run` uses) — fixed with `pdm use .venv/bin/python`.
 
+**Future work (2026-12-17):** With pdm now driving CI (`pdm run format` / `pdm run ruff`), a few
+pre-existing gaps surfaced that were intentionally left untouched (out of scope for the packaging
+switch) and will break `run_tests.sh` once the formatting gate is enforced:
+
+1. **Repo is not black-clean at HEAD.** Running `pdm run format` (black `.` + isort `.`) rewrote
+   ~54 files across `sigpy/` and `tests/`. Although the original `run_tests.sh` also ran `black .`
+   and `isort .`, many files at HEAD have drifted from black/isort formatting (e.g. they were added
+   or edited without re-running formatting), so a from-scratch `pdm run format` churns them. Fix:
+   commit the formatting diff (`pdm run format`) as a dedicated "chore: apply black/isort" commit
+   so the tree is clean and `black --check` / `isort --check-only` pass, kept separate from the
+   packaging work.
+2. **`pdm run ruff` reports 320 pre-existing errors** (216 auto-fixable via `ruff --fix`, 80
+   needing `--unsafe-fixes`). Not wired into the pdm `lint` gate as blocking yet. Fix later:
+   run `ruff check . --fix` (then `--unsafe-fixes`) and review, or add an explicit `[tool.ruff]`
+   ignore list so `pdm run ruff` stays green. Do this separately from the format commit.
+3. **Convert RST docs to Markdown.** `README.rst` and the Sphinx `docs/` tree (`.rst`,
+   autodoc/autosummary, `sphinx_rtd_theme`) are reStructuredText. Future work: convert any docs
+   from `.rst` to `.md` and update the wiring (`docs/conf.py`, `README.rst` reference, and the
+   `[tool.setuptools.dynamic] readme = {file = "README.rst"}`, `[project.urls]`/index references,
+   and `pdm run docs` after switching the builder/config). Note `run_tests.sh` / `pdm run docs`
+   uses `sphinx-build -W`, so warnings are errors — validate the converted tree before landing.
+
+
+
 ## Risks / notes
 
 - `test_version` pins exact string `0.1.27`; any version bump needs it updated in sync
