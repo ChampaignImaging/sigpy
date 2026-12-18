@@ -56,3 +56,50 @@ def test_b1sel_gslider():
 
     pts = np.array([mxy[10], mxy[int(len(b1) / 2)], mxy[len(b1) - 10]])
     npt.assert_almost_equal(abs(pts), np.array([0, 1, 0]), decimal=2)
+
+
+# --- branch coverage for dz_b1_rf / gslider / hadamard ----------------------
+
+
+def test_dz_b1_rf_pbc_zero():
+    # pbc == 0 takes the dual-band system-matrix design branch.
+    rf_am, rf_fm = rf.b1sel.dz_b1_rf(tb=2, flip=np.pi / 6, pbw=0.3, pbc=0)
+    assert np.all(np.isfinite(rf_am))
+    assert np.all(np.isfinite(rf_fm))
+    assert rf_am.size == rf_fm.size
+
+
+def test_dz_b1_rf_split_and_reflect_false():
+    # split_and_reflect=False uses the zero-padded concatenation branch.
+    rf_am, rf_fm = rf.b1sel.dz_b1_rf(
+        tb=2, flip=np.pi / 6, pbw=0.3, pbc=2, split_and_reflect=False
+    )
+    assert np.all(np.isfinite(rf_am))
+    assert np.all(np.isfinite(rf_fm))
+
+
+def test_dz_b1_gslider_split_and_reflect_false():
+    om1, dom = rf.b1sel.dz_b1_gslider_rf(
+        g=5, tb=12, flip=np.pi / 6, pbw=0.25, pbc=2, split_and_reflect=False
+    )
+    assert om1.shape == dom.shape
+    assert np.all(np.isfinite(om1))
+    assert np.all(np.isfinite(dom))
+
+
+def test_dz_b1_hadamard_split_and_reflect_true():
+    om1, dom = rf.b1sel.dz_b1_hadamard_rf(
+        g=8, tb=16, flip=np.pi / 6, pbw=1.0, pbc=2
+    )
+    assert om1.shape == dom.shape and om1.shape[1] == 8
+    assert np.all(np.isfinite(om1))
+    assert np.all(np.isfinite(dom))
+
+
+def test_dz_b1_hadamard_split_and_reflect_false():
+    om1, dom = rf.b1sel.dz_b1_hadamard_rf(
+        g=8, tb=16, flip=np.pi / 6, pbw=1.0, pbc=2, split_and_reflect=False
+    )
+    assert om1.shape == dom.shape
+    assert np.all(np.isfinite(om1))
+    assert np.all(np.isfinite(dom))

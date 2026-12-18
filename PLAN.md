@@ -344,10 +344,23 @@ Source-order, from the GPU-host baseline report:
   lines are minor branch edges.
 - `mri/rf/optcont.py` **7%** — optimal-control RF design (no dedicated test).
 - `mri/rf/shim.py` **17%** — B0 shimming (no dedicated test).
-- `mri/rf/sim.py` **41%** — Bloch simulation (only reached via other rf tests).
-- `mri/rf/trajgrad.py` **41%** — min-time gradient (partially via test_trajgrad).
-- `mri/util.py` **48%** — tseg_off_res helpers.
-- `mri/rf/b1sel.py` **52%** — some b1sel functions untested.
+- `mri/rf/sim.py` **41%** → **100%** — Bloch simulation. **DONE (2026-12-17):** extended
+  `tests/mri/rf/test_sim.py` with `abrm_hp` (zero-input & unitarity) and `abrm_ptx` (sens None /
+  sens+fmap). Note: `abrm_ptx` requires `Nt == Ndim` (`x @ g.T`) — a latent quirk.
+- `mri/rf/trajgrad.py` **41%** → **86%** — min-time gradient. **DONE (2026-12-17):** extended
+  `tests/mri/rf/test_trajgrad.py` with `spiral_varden`, `epi` (even n), `rosette` constraint-exceeded
+  branch, `spokes_grad`, `traj_complex_to_array`/`array_to_complex` round-trip, `min_trap_grad`/
+  `trap_grad` zero-area, and `min_time_gradient` g0/gfin=None args. Remaining 14% = **pre-existing
+  latent bugs** (not forced): `trap_grad` 5-arg `rampsamp=0` branch (NameError), `spiral_varden`
+  `rewinder=True` (inhomogeneous reshape), `epi` odd-`n` (negative dims), `rosette` body
+  (`np.linspace(0, dur, dur/dt)` needs integer `num` — always errors). Documented for a future fix.
+- `mri/util.py` **48%** → **100%** — tseg_off_res helpers. **DONE (2026-12-17):** added
+  `tests/mri/test_util.py` (get_cov, whiten incl. SPD cov, `apply_tseg` fwd/backward + lseg=1
+  correctness + fwd-vs-backward distinctness). Note: `apply_tseg` expects a square `dim×dim` input.
+- `mri/rf/b1sel.py` **52%** → **100%** — some b1sel functions untested. **DONE (2026-12-17):** extended
+  `tests/mri/rf/test_b1sel.py` with `dz_b1_rf(pbc=0)`, `split_and_reflect=False` paths, and the
+  previously-untested `dz_b1_hadamard_rf` (needs `tb=16`; `dz_b1_gslider_rf` needs `tb=12` — SLR
+  firls band constraints).
 - `config.py` **55%** — feature-probe `if config.*_enabled:` branches (cudnn True, nccl, fail
   paths) not all reachable on one host.
 - `mri/linop.py` **73%**, `alg.py` **80%**, `app.py` **77%** — uncovered branches/edge paths.
