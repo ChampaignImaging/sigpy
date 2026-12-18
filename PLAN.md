@@ -444,6 +444,26 @@ incrementally enable stricter ruff rules with a documented ignore list.
   workflow is release-only (no test job). Decide later whether to add a pytest/coverage CI job
   (out of scope for this milestone unless requested).
 
+## Packaging — PDM + uv (2026-12-17)
+
+Switched the primary project driver from setuptools/pip to **PDM with uv resolution**
+(`pdm config use_uv true`, committed in `pdm.toml`). Decisions per user:
+
+- **`pdm.lock` is gitignored** (library-style: CI `pdm install`/resolve fresh from `pyproject.toml`,
+  matching a clean user install rather than an app lock).
+- **`[project.optional-dependencies]` retained** (`test`, `lint`); groups selected with
+  `pdm -G test -G lint` (no `[dependency-groups]` migration).
+- **setuptools build backend kept** — `setup.py` shim and `conda.recipe/` remain usable legacy
+  fallbacks alongside pdm.
+- **Python floor `requires-python = ">=3.12"`** added; `.python-version` pins `3.12` (honored by
+  uv/pdm).
+- Added `[tool.pdm.scripts]`: `test`, `lint`, `format`, `docs` mirroring `run_tests.sh` (run via
+  `pdm run <script>` against the repo `.venv`).
+- Fixed stale `pytest-cov[all]` -> `pytest-cov` (no `all` extra; caused a pdm warning).
+- `pdm run test` full-suite verified: 490 passed / 1 skipped, coverage 83.38%, gate green.
+- Interpreter pinning gotcha: `.pdm-python` must point at the repo `.venv` (a stray cross-project
+  path silently swaps the interpreter `pdm run` uses) — fixed with `pdm use .venv/bin/python`.
+
 ## Risks / notes
 
 - `test_version` pins exact string `0.1.27`; any version bump needs it updated in sync

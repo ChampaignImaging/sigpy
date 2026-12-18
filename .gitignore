@@ -62,6 +62,15 @@ Thumbs.db
 .venv/
 venv/
 
+# PDM (pdm + uv resolution) #
+############################
+# Lockfile is gitignored (library-style: pdm resolves fresh from pyproject on
+# each install, matching a clean user environment).
+pdm.lock
+# Machine-local pointer to the resolved interpreter, and PEP-582 style dir.
+.pdm-python
+__pypackages__/
+
 .pytest_cache
 *.tar.bz2
 

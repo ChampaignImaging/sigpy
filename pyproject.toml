@@ -4,6 +4,7 @@ requires = ["setuptools", "setuptools-scm"]
 [project]
 name = "sigpy"
 description = "Python package for signal reconstruction." 
+requires-python = ">=3.12"
 authors = [
     {name = "Frank Ong", email = "frankong@berkeley.edu"},
 ]    
@@ -28,7 +29,7 @@ dynamic = [
 [project.optional-dependencies]
 test = [
     "pytest>=7",
-    "pytest-cov[all]",
+    "pytest-cov",
     "coverage"
 ]
 lint = [
@@ -78,3 +79,16 @@ markers = [
 [tool.setuptools.dynamic]
 version = {attr = "sigpy.version.__version__"}
 readme = {file = "README.rst" }
+
+# PDM is the primary project driver (uv-backed resolution, pdm.toml sets
+# use_uv = true). setup.py and conda.recipe remain usable legacy fallbacks.
+[tool.pdm]
+# Distribution name / package discovery is handled by setuptools below.
+# Dependencies and optional groups live in [project] above.
+
+[tool.pdm.scripts]
+test = "pytest --cov=sigpy --cov-report=term-missing --cov-fail-under=60"
+ruff = "ruff check ."
+lint = {composite = ["ruff check .", "black --check .", "isort --check-only ."]}
+format = {composite = ["black .", "isort ."]}
+docs = "sphinx-build -W docs docs/_build/html"
