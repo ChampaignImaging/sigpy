@@ -342,8 +342,15 @@ Source-order, from the GPU-host baseline report:
   `signa` real + explicit-scale + complex `.r`/`.i` round-trips, `ge_rf_params`/`philips_rf_params`
   print-via-capsys). Total coverage 73.05% → 74.58%; 456 passed / 1 skipped. 3 remaining missed
   lines are minor branch edges.
-- `mri/rf/optcont.py` **7%** — optimal-control RF design (no dedicated test).
-- `mri/rf/shim.py` **17%** — B0 shimming (no dedicated test).
+- `mri/rf/optcont.py` **7%** → **100%** — optimal-control RF design. **DONE (2026-12-17):** added
+  `tests/mri/rf/test_optcont.py` (blochsim 1D/2D unitarity + zero-RF identity; deriv 1D/2D with
+  `auxa` None/set). Note: 2D `blochsim`/`deriv` expect `g` shaped `[Nt, Ndim]`.
+- `mri/rf/shim.py` **17%** → **70%** — B0 shimming. **DONE (2026-12-17):** added
+  `tests/mri/rf/test_shim.py` (`calc_shims` plain + regularized with complex `x0`, `init_optimal_spectral`
+  matrix + pTx-like `repr_str` branch). Remaining 30% = **pre-existing latent bugs** (not forced):
+  `init_circ_polar` uses `np.int` (removed in NumPy ≥1.20 — always raises) and
+  `init_optimal_spectral(preproc=True)` has a broadcast error (`T = transpose(expand_dims(T*ymean,1))`
+  makes `T[mm]` an `(m,)` vector instead of a scalar). Documented for a future fix.
 - `mri/rf/sim.py` **41%** → **100%** — Bloch simulation. **DONE (2026-12-17):** extended
   `tests/mri/rf/test_sim.py` with `abrm_hp` (zero-input & unitarity) and `abrm_ptx` (sens None /
   sens+fmap). Note: `abrm_ptx` requires `Nt == Ndim` (`x @ g.T`) — a latent quirk.
